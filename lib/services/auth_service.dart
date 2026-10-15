@@ -1,0 +1,115 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Model hasil login yang sudah dinormalisasi
+class LoginResult {
+  final bool success;
+  final String message;
+  final String nama;
+  final String jabatan;
+  final String nik;
+  final Map<String, dynamic> raw;
+
+  LoginResult({
+    required this.success,
+    required this.message,
+    required this.nama,
+    required this.jabatan,
+    required this.nik,
+    required this.raw,
+  });
+}
+
+class AuthService {
+  final String baseUrl;
+  AuthService({required this.baseUrl});
+
+  /// Login + normalisasi response dari berbagai format API.
+  Future<LoginResult> login({
+    required String nik,
+    required String password,
+  }) async {
+    final url = Uri.parse(baseUrl);
+
+    final resp = await http.post(
+      url,
+      headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+      body: {'nik': nik, 'password': password, 'action': 'login'},
+    );
+
+    if (resp.statusCode < 200 || resp.statusCode >= 300) {
+      throw Exception('Server error: ${resp.statusCode}');
+    }
+
+    final decoded = utf8.decode(resp.bodyBytes);
+    final Map<String, dynamic> data =
+        jsonDecode(decoded) as Map<String, dynamic>;
+
+    // ---------- Deteksi status sukses ----------
+    // Format A (lama): { "pesan": 1, "nama": ..., "jabatan": ..., "nik": ... }
+    // Format B (Anda): { "sukses": "1", "pesan": "sukses", "login": [ {...} ] }
+    final suksesRaw = data['sukses'];
+    final pesanRaw = data['pesan'];
+    final isSuccess = suksesRaw?.toString() == '1' ||
+        pesanRaw?.toString() == '1' ||
+        pesanRaw?.toString().toLowerCase() == 'sukses' ||
+        data['status']?.toString() == '1';
+
+    // ---------- Ambil info user ----------
+    // Prioritas: jika ada array "login", ambil dari elemen pertama
+    Map<String, dynamic> user = {};
+    final loginArr = data['login'];
+    if (loginArr is List && loginArr.isNotEmpty && loginArr.first is Map) {
+      user = Map<String, dynamic>.from(loginArr.first as Map);
+    } else {
+      // Format lama: field langsung di root
+      user = data;
+    }
+
+    final nama = (user['nama'] ?? data['nama'] ?? '').toString();
+    final jabatan = (user['jabatan'] ?? data['jabatan'] ?? '').toString();
+    final nikFromApi = (user['nik'] ?? data['nik'] ?? nik).toString();
+
+    final message = isSuccess
+        ? (pesanRaw?.toString() ?? 'Berhasil')
+        : (data['message'] ?? pesanRaw ?? 'NIK atau password salah').toString();
+
+    return LoginResult(
+      success: isSuccess,
+      message: message,
+      nama: nama,
+      jabatan: jabatan,
+      nik: nikFromApi,
+      raw: data,
+    );
+  }
+
+  static Future<void> saveUserToPrefs({
+    required String nama,
+    required String jabatan,
+    required String nik,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('nama', nama);
+    await prefs.setString('jabatan', jabatan);
+    await prefs.setString('nik', nik);
+  }
+
+  static Future<Map<String, String>> readUserFromPrefs() async {
+    final prefs = await SharedPreferences.getInstance();
+    return {
+      'nama': prefs.getString('nama') ?? '',
+      'jabatan': prefs.getString('jabatan') ?? '',
+      'nik': prefs.getString('nik') ?? '',
+    };
+  }
+
+  static Future<void> clearSession() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('nama');
+    await prefs.remove('jabatan');
+    await prefs.remove('nik');
+  }
+}
