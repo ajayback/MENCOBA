@@ -62,7 +62,7 @@ class _DataDetailScreenState extends State<DataDetailScreen> {
 
           final record = snapshot.data!;
           final fields = <(String, String)>[
-            ('Row', 'row'),
+            // ('Row', 'row'),
             ('Client ID', 'client_id'),
             ('ID Pinjaman', 'id_pinjaman'),
             ('Nama', 'nama'),
@@ -76,8 +76,8 @@ class _DataDetailScreenState extends State<DataDetailScreen> {
             ('Pinjaman Ke', 'pinjaman_ke'),
             ('Staf', 'staf'),
             ('Tanggal Pencairan', 'tanggal_pencairan'),
-            ('Ceklis', 'ceklis'),
             if (widget.isAdmin) ...[
+              ('Ceklis', 'ceklis'),
               ('Tanggal Monitoring', 'tgl_monitoring'),
               ('User Monitoring', 'user_monitoring'),
             ],
