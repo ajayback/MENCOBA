@@ -24,7 +24,9 @@ class LoginResult {
 
 class AuthService {
   final String baseUrl;
-  AuthService({required this.baseUrl});
+  final http.Client? _client;
+
+  AuthService({required this.baseUrl, http.Client? client}) : _client = client;
 
   /// Login + normalisasi response dari berbagai format API.
   Future<LoginResult> login({
@@ -32,12 +34,26 @@ class AuthService {
     required String password,
   }) async {
     final url = Uri.parse(baseUrl);
+    final client = _client ?? http.Client();
+    late http.Response resp;
 
-    final resp = await http.post(
-      url,
-      headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-      body: {'nik': nik, 'password': password, 'action': 'login'},
-    );
+    try {
+      resp = await client.post(
+        url,
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: {'nik': nik, 'password': password, 'action': 'login'},
+      );
+
+      // Google Apps Script may redirect POST responses to a temporary URL.
+      // Follow that redirect as GET so the response body is available on mobile.
+      final location = resp.headers['location'];
+      if ((resp.statusCode == 302 || resp.statusCode == 303) &&
+          location != null) {
+        resp = await client.get(url.resolve(location));
+      }
+    } finally {
+      if (_client == null) client.close();
+    }
 
     if (resp.statusCode < 200 || resp.statusCode >= 300) {
       throw Exception('Server error: ${resp.statusCode}');
