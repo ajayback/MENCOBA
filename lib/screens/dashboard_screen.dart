@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../app_config.dart';
-import '../models/app_data.dart';
 import '../services/auth_service.dart';
+import '../services/dashboard_service.dart';
 import 'data_list_screen.dart';
 import 'login_screen.dart';
 import 'profile_screen.dart';
@@ -29,6 +29,25 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   int _tab = 0;
+  late Future<DashboardResult> _dashboard;
+  late bool _isAdmin;
+
+  @override
+  void initState() {
+    super.initState();
+    _isAdmin = widget.isAdmin == '1';
+    _dashboard = _fetchDashboard();
+  }
+
+  Future<DashboardResult> _fetchDashboard() async {
+    final name = (widget.nama != null && widget.nama!.trim().isNotEmpty)
+        ? widget.nama!.trim()
+        : widget.username;
+    final result =
+        await DashboardService(baseUrl: apiBaseUrl).fetchDashboard(nama: name);
+    if (mounted) setState(() => _isAdmin = result.isAdmin);
+    return result;
+  }
 
   Future<void> _logout() async {
     await AuthService.clearSession();
@@ -39,9 +58,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  void _openData() {
-    Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => const DataListScreen()));
+  void _openData(String nama) {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => DataListScreen(nama: nama, isAdmin: _isAdmin),
+    ));
   }
 
   @override
@@ -72,7 +92,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       body: _tab == 0
           ? _dashboardBody(displayName)
           : _tab == 1
-              ? const DataListBody()
+              ? DataListBody(nama: displayName, isAdmin: _isAdmin)
               : ProfileScreen(
                   name: displayName,
                   jabatan: widget.jabatan ?? 'Pengguna aplikasi',
@@ -111,8 +131,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _dashboardBody(String name) {
-    final active = demoData.where((e) => e.status == 'Aktif').length;
-    final pending = demoData.where((e) => e.status == 'Pending').length;
     return ListView(
       padding: const EdgeInsets.all(18),
       children: [
@@ -151,26 +169,87 @@ class _DashboardScreenState extends State<DashboardScreen> {
         const Text('Ringkasan Data',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
         const SizedBox(height: 12),
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
-          childAspectRatio: 1.55,
-          children: [
-            _statCard('Total Data', '${demoData.length}', Icons.list_alt,
-                const Color(0xFF2675F5)),
-            _statCard('Aktif', '$active', Icons.check_circle_outline,
-                const Color(0xFF0CB88A)),
-            _statCard(
-                'Pending', '$pending', Icons.schedule, const Color(0xFFFFA31A)),
-            _statCard(
-                'Selesai',
-                '${demoData.where((e) => e.status == 'Selesai').length}',
-                Icons.task_alt,
-                const Color(0xFF8A5CF6)),
-          ],
+        FutureBuilder<DashboardResult>(
+          future: _dashboard,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Padding(
+                padding: EdgeInsets.all(30),
+                child: Center(child: CircularProgressIndicator()),
+              );
+            }
+            if (snapshot.hasError) {
+              return Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    children: [
+                      Text('Gagal memuat dashboard: ${snapshot.error}'),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: () =>
+                            setState(() => _dashboard = _fetchDashboard()),
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('Coba lagi'),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
+
+            final result = snapshot.data!;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _statCard(
+                  'Total Belum',
+                  '${result.totalBelum}',
+                  Icons.schedule,
+                  const Color(0xFFFFA31A),
+                ),
+                if (result.isAdmin) ...[
+                  const SizedBox(height: 22),
+                  const Text('Ringkasan per Staf',
+                      style:
+                          TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  if (result.summary.isEmpty)
+                    const Card(
+                      child: Padding(
+                        padding: EdgeInsets.all(16),
+                        child: Text('Belum ada ringkasan staf.'),
+                      ),
+                    )
+                  else
+                    ...result.summary.map(
+                      (staff) => Card(
+                        color: Colors.white,
+                        child: ListTile(
+                          leading: const CircleAvatar(
+                            backgroundColor: Color(0xFFE4EEFF),
+                            child: Icon(Icons.person_outline, color: appBlue),
+                          ),
+                          title: Text(staff.staf,
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w600)),
+                          subtitle: Text('${staff.jumlah} data belum'),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => DataListScreen(
+                                nama: staff.staf,
+                                isAdmin: result.isAdmin,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ],
+            );
+          },
         ),
         const SizedBox(height: 24),
         const Text('Menu Cepat',
@@ -186,7 +265,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 style: TextStyle(fontWeight: FontWeight.w600)),
             subtitle: const Text('Lihat dan cari semua data'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: _openData,
+            onTap: () => _openData(name),
           ),
         ),
       ],

@@ -32,6 +32,7 @@ class _SplashScreenState extends State<SplashScreen> {
               nama: prefs['nama'] ?? '',
               jabatan: prefs['jabatan'] ?? '',
               nik: savedNik,
+              isAdmin: prefs['Is_Admin'] ?? '',
             ),
           ),
         );
