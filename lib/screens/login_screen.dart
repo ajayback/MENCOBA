@@ -41,6 +41,7 @@ class _LoginScreenState extends State<LoginScreen> {
           nama: result.nama,
           jabatan: result.jabatan,
           nik: result.nik,
+          isAdmin: result.isAdmin,
         );
 
         if (!mounted) return;
@@ -51,6 +52,7 @@ class _LoginScreenState extends State<LoginScreen> {
               nama: result.nama,
               jabatan: result.jabatan,
               nik: result.nik,
+              isAdmin: result.isAdmin,
             ),
           ),
         );

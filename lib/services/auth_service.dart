@@ -9,6 +9,7 @@ class LoginResult {
   final String message;
   final String nama;
   final String jabatan;
+  final String isAdmin;
   final String nik;
   final Map<String, dynamic> raw;
 
@@ -17,6 +18,7 @@ class LoginResult {
     required this.message,
     required this.nama,
     required this.jabatan,
+    required this.isAdmin,
     required this.nik,
     required this.raw,
   });
@@ -97,6 +99,7 @@ class AuthService {
       message: message,
       nama: nama,
       jabatan: jabatan,
+      isAdmin: (user['Is_Admin'] ?? data['Is_Admin'] ?? '0').toString(),
       nik: nikFromApi,
       raw: data,
     );
@@ -105,11 +108,13 @@ class AuthService {
   static Future<void> saveUserToPrefs({
     required String nama,
     required String jabatan,
+    required String isAdmin,
     required String nik,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('nama', nama);
     await prefs.setString('jabatan', jabatan);
+    await prefs.setString('Is_Admin', isAdmin);
     await prefs.setString('nik', nik);
   }
 
@@ -118,6 +123,7 @@ class AuthService {
     return {
       'nama': prefs.getString('nama') ?? '',
       'jabatan': prefs.getString('jabatan') ?? '',
+      'Is_Admin': prefs.getString('Is_Admin') ?? '',
       'nik': prefs.getString('nik') ?? '',
     };
   }
@@ -126,6 +132,7 @@ class AuthService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('nama');
     await prefs.remove('jabatan');
+    await prefs.remove('Is_Admin');
     await prefs.remove('nik');
   }
 }

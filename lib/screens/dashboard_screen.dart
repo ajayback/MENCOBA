@@ -12,6 +12,7 @@ class DashboardScreen extends StatefulWidget {
   final String? nama;
   final String? jabatan;
   final String? nik;
+  final String? isAdmin;
 
   const DashboardScreen({
     super.key,
@@ -19,6 +20,7 @@ class DashboardScreen extends StatefulWidget {
     this.nama,
     this.jabatan,
     this.nik,
+    this.isAdmin,
   });
 
   @override
